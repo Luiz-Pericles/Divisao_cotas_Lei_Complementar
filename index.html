@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>Divisor de cotas ME/EPP</title>
+<meta name="claude:search" content="Ferramenta que classifica itens de licitação entre exclusivos para ME/EPP e ampla concorrência, conforme o art. 48 da LC 123/2006. A pessoa escolhe a regra de 2026 ou de 2027, envia uma planilha Excel e baixa a planilha classificada. Calculadora de cotas em português, com fundo rosa claro e azul-petróleo.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffe3dc,#1c1512);--ink:light-dark(#1a1817,#f8e9e4);--card:light-dark(#fff6f3,#2a201c);--line:light-dark(#d9b3a8,#5a4740);--teal:light-dark(#0d7680,#6cc5cd);--on:light-dark(#fff,#10201f);--red:light-dark(#990f3d,#ff9ab5);--soft:light-dark(#5c4a44,#cdb5ad)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+main,header>div,footer>div{max-width:1120px;margin:auto;padding:0 20px}
+h1,h2,p{margin:0}h1{font-size:clamp(32px,5vw,48px);line-height:1.05;font-weight:800;letter-spacing:-.02em;text-wrap:balance}
+h2{font-size:21px;font-weight:800;line-height:1.2}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.b{min-height:46px;padding:10px 18px;border:2px solid var(--teal);background:none;color:var(--teal);font-weight:600;border-radius:4px}
+.b.p{background:var(--teal);color:var(--on)}
+.scroll{overflow-x:auto}[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>header{padding:36px 0 26px}header p{max-width:62ch;margin-top:12px;font-size:17px}</style>
+<header><div><h1>Divisor de cotas ME/EPP</h1>
+<p>Envie a planilha de itens e receba cada um classificado como exclusivo para ME/EPP ou ampla concorrência, conforme o art. 48 da LC 123/2006.</p></div></header>
+<main>
+<style>
+section{padding:22px 0;border-top:2px solid var(--ink)}
+.anos{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:14px}
+.ano{text-align:left;padding:18px 20px;border:2px solid var(--line);background:var(--card);border-radius:4px;display:grid;gap:4px;align-content:start}
+.ano b{font-size:40px;line-height:1;font-weight:800}.ano strong{font-size:17px}.ano span{font-size:14px;color:var(--soft)}
+.ano[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:var(--on)}.ano[aria-pressed=true] span{color:inherit}
+.teto{margin-top:16px;display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:8px 22px;align-items:end}
+.teto label{font-weight:600;display:grid;gap:6px}.teto input{min-height:46px;padding:8px 12px;border:2px solid var(--ink);background:var(--card);border-radius:4px;font-weight:600}
+.teto p{font-size:15px;color:var(--red)}@media(max-width:640px){.teto{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section><h2>Qual regra vale para a sua licitação?</h2>
+<div class="anos">
+<button class="ano" type="button" data-ano="2026" aria-pressed="false"><b>2026</b><strong>Exclusivo até R$ 80.000,00</strong><span>Art. 48, I, na redação da LC 147/2014</span></button>
+<button class="ano" type="button" data-ano="2027" aria-pressed="false"><b>2027</b><strong>Exclusivo até R$ <i id="t27" style="font-style:normal"></i></strong><span>Art. 48, I, na redação da LC 238/2026: valor do art. 75, I, da Lei 14.133. Efeitos a partir de 1º/01/2027</span></button>
+</div>
+<div class="teto" id="boxteto" hidden><label for="teto">Valor do art. 75, I (R$)<input id="teto" inputmode="decimal" autocomplete="off"></label>
+<p>O valor inicial, R$ 130.984,20, é o de 2026 (Decreto 12.807/2025). A lei manda usar o valor atualizado: confira no PNCP o de 2027 e ajuste aqui.</p></div>
+</section>
+<style>
+.drop{margin-top:14px;border:2px dashed var(--teal);background:var(--card);border-radius:4px;padding:22px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.drop.on{outline:3px solid var(--teal)}.drop p{flex:1 1 260px}.dica{font-size:15px;color:var(--soft);margin-top:10px}
+#arq{position:absolute;opacity:0;width:1px;height:1px}#arq:focus-visible+label{outline:3px solid var(--red);outline-offset:2px}label.b{cursor:pointer;display:inline-block}
+#msg{margin-top:12px;font-weight:600;color:var(--red)}
+</style>
+<section><h2>Planilha de itens</h2>
+<div class="drop" id="drop"><p id="nome">Arraste o arquivo .xlsx para cá ou escolha no computador.</p>
+<span><input type="file" id="arq" accept=".xlsx,.xls"><label class="b p" for="arq">Escolher planilha</label></span>
+<button class="b" type="button" id="ex">Testar com exemplo</button><button class="b" type="button" id="modelo">Baixar modelo</button></div>
+<p class="dica">Colunas: N, DESCRIÇÃO, UNIDADE FORNECIMENTO, QUANTIDADE e VALOR ESTIMADO (total do item, não o unitário). Sem linha de total. A planilha é processada no seu navegador e não é enviada a nenhum servidor.</p>
+<p id="msg" role="alert" hidden></p></section>
+<style>
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px 28px;margin:16px 0}.nums b{display:block;font-size:28px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums}.nums .e{color:var(--teal)}.nums .a{color:var(--red)}
+.bar{display:flex;height:18px;background:var(--red);margin-bottom:18px}.bar i{background:var(--teal)}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px;align-items:center}
+table{border-collapse:collapse;width:100%;min-width:760px;background:var(--card);font-size:15px}th,td{padding:9px 12px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}th{background:var(--ink);color:var(--bg);font-weight:600}.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}td small{display:block;font-size:13px;color:var(--soft)}.E{color:var(--teal);font-weight:600}.A{color:var(--red);font-weight:600}
+</style>
+<section id="res" hidden><h2 id="tit"></h2><div class="nums" id="nums"></div><div class="bar" aria-hidden="true"><i id="pct"></i></div>
+<div class="acts"><button class="b p" type="button" id="baixar">Baixar planilha classificada</button><button class="b" type="button" id="copiar">Copiar tabela</button><span id="aviso" role="status"></span></div>
+<div class="scroll" tabindex="0" aria-label="Itens classificados"><table><thead><tr><th>N</th><th>Descrição</th><th>Unidade</th><th class="n">Quantidade</th><th class="n">Valor estimado (R$)</th><th>Classificação</th></tr></thead><tbody id="tb"></tbody></table></div></section>
+<style>.reg{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px 32px;margin-top:12px}footer{padding:18px 0 40px;font-size:14px;color:var(--soft)}</style>
+<section><h2>Como o cálculo é feito</h2><div class="reg">
+<p><b>Item até o teto:</b> vai inteiro para ME/EPP (art. 48, I).</p>
+<p><b>Item acima do teto:</b> é dividido em cota de até 25% para ME/EPP (art. 48, III) e ampla concorrência. A quantidade da cota é arredondada para baixo.</p>
+<p><b>Limite da cota:</b> o valor da cota também não passa do teto. Esse limite é critério da ferramenta, não texto do art. 48, III.</p>
+</div></section></main>
+<footer><div>Ferramenta de apoio. Confira o resultado e as exceções do art. 49 da LC 123/2006 antes de publicar o edital.</div></footer>
+<script src="xlsx.full.min.js"></script>
+<script>
+{
+// Quando sair o valor de 2027 (art. 75, I, atualizado), troque o número abaixo.
+const REGRAS={2026:80000,2027:130984.20};
+const COLS=['N','DESCRIÇÃO','UNIDADE FORNECIMENTO','QUANTIDADE','VALOR ESTIMADO'];
+const EXCL='Exclusivo para ME/EPP',AMPLA='Ampla concorrência';
+const TXT=' - Respeitando o limite de até 25% em cumprimento à LEI COMPLEMENTAR Nº 123, DE 14 DE DEZEMBRO DE 2006';
+const EXEMPLO=[["N", "DESCRIÇÃO", "UNIDADE FORNECIMENTO", "QUANTIDADE", "VALOR ESTIMADO"], [1, "ASPIRADOR CIRÚRGICO PARA PROCEDIMENTOS", "UND", 23, 146634.89], [2, "CAMA HOSPITALAR ELÉTRICA -", "UND", 58, 1451715.64], [3, "CARDIOVERSOR", "UND", 30, 902427], [4, "FOCO CIRÚRGICO MÓVEL", "UND", 11, 191073.96], [5, "MONITOR MULTIPARAMÉTRICO", "UND", 59, 692805.73], [6, "MONITOR MULTIPARAMÉTRICO", "UND", 20, 712050], [7, "VENTILADOR PULMONAR", "UND", 47, 3569824.37], [8, "APARELHO ECOCARDIOGRÁFICO", "UND", 3, 318952.02], [9, "APARELHO ECOCARDIOGRÁFICO", "UND", 8, 1152800], [10, "GERADOR DE MARCAPASSO", "UND", 28, 444274.32]];
+const $=i=>document.getElementById(i);
+const brl=v=>v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const r2=v=>Math.round((v+Number.EPSILON)*100)/100;
+const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim().replace(/\s+/g,' ');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+function num(v){
+  if(typeof v==='number')return v;
+  let t=String(v??'').replace(/R\$|\s/g,'');
+  if(t.includes(','))t=t.replace(/\./g,'').replace(',','.');
+  return t?Number(t):NaN;
+}
+// Campo digitado: no Brasil "137.000" é cento e trinta e sete mil.
+const numCampo=t=>/^\s*\d{1,3}(\.\d{3})+\s*$/.test(t)?Number(t.replace(/\./g,'')):num(t);
+
+function preparar(m){
+  const cab=(m[0]||[]).map(norm),ix=COLS.map(c=>cab.indexOf(norm(c)));
+  const falta=COLS.filter((c,i)=>ix[i]<0);
+  if(falta.length)throw Error('Faltam colunas na planilha: '+falta.join(', ')+'. Baixe o modelo para conferir.');
+  const linhas=[],ruins=[];
+  for(let i=1;i<m.length;i++){
+    const l=m[i]||[];
+    if(!l.some(c=>c!=null&&c!==''))continue;
+    const o=m[0].map((_,j)=>l[j]??'');
+    const q=num(o[ix[3]]),v=num(o[ix[4]]);
+    if(!(q>0)||!(v>0)||!isFinite(q)||!isFinite(v)){ruins.push(i+1);continue}
+    o[ix[3]]=q;o[ix[4]]=v;linhas.push(o);
+  }
+  if(ruins.length)throw Error('Quantidade ou valor vazio ou inválido na linha '+ruins.slice(0,10).join(', ')+' da planilha. Se for uma linha de total, apague-a.');
+  if(!linhas.length)throw Error('A planilha não tem itens.');
+  return{cab:m[0].map((c,j)=>ix.includes(j)?COLS[ix.indexOf(j)]:String(c??'')),ix,linhas};
+}
+function classificar({ix,linhas},teto){
+  const[,D,,Q,V]=ix,out=[];
+  for(const l of linhas){
+    const q=l[Q],v=l[V];
+    if(v<=teto){out.push([...l,EXCL]);continue}
+    const c=Math.floor(Math.min(q*.25,q*teto/v)+1e-9),vc=r2(v/q*c);
+    const a=[...l,AMPLA];a[Q]=q-c;a[V]=r2(v-vc);out.push(a);
+    if(c>0){const e=[...l,EXCL];e[D]=l[D]+TXT;e[Q]=c;e[V]=vc;out.push(e)}
+  }
+  return out;
+}
+function livro(cab,linhas,iv){
+  const ws=XLSX.utils.aoa_to_sheet([cab,...linhas]);
+  for(let i=1;i<=linhas.length;i++){const c=ws[XLSX.utils.encode_cell({r:i,c:iv})];if(c)c.z='#,##0.00'}
+  ws['!cols']=cab.map(c=>({wch:c==='DESCRIÇÃO'?70:c==='N'?6:24}));
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Sheet1');
+  return new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+
+let st={ano:null,teto:null,matriz:null,nome:''},dados=null,saida=null,dl;
+const noClaude=!!window.claude?.use;
+if(noClaude)window.claude.use('downloads').catch(()=>null).then(d=>{dl=d;if(!d){$('baixar').hidden=$('modelo').hidden=true;$('copiar').classList.add('p');if(saida)$('aviso').textContent='Copie a tabela e cole no Excel.'}});
+async function salvar(nome,blob){
+  if(noClaude){if(!dl)return;try{await dl.save({filename:nome,data:blob})}catch(e){$('aviso').textContent='O download não foi concluído. Use “Copiar tabela” e cole no Excel.'}return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nome;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+}
+function erro(t){$('msg').hidden=!t;$('msg').textContent=t||''}
+function render(){
+  document.querySelectorAll('.ano').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.ano===st.ano)));
+  $('boxteto').hidden=st.ano!==2027;
+  $('nome').textContent=st.nome||'Arraste o arquivo .xlsx para cá ou escolha no computador.';
+  $('aviso').textContent=noClaude&&dl===null?'Copie a tabela e cole no Excel.':'';
+  $('res').hidden=true;saida=null;erro('');
+  if(st.matriz){try{dados=preparar(st.matriz)}catch(e){dados=null;erro(e.message);return}}
+  if(!dados)return;
+  if(!st.ano){erro('Planilha lida. Agora escolha a regra de 2026 ou de 2027.');return}
+  const teto=st.ano===2027?st.teto:REGRAS[2026];
+  if(!(teto>0)){erro('Informe um valor válido para o art. 75, I.');return}
+  saida=classificar(dados,teto);
+  const[N,D,U,Q,V]=dados.ix,C=dados.cab.length;
+  const tot=k=>saida.reduce((s,l)=>l[C]===k?s+l[V]:s,0),e=tot(EXCL),a=tot(AMPLA);
+  const div=saida.length-dados.linhas.length,sem=dados.linhas.filter(l=>l[V]>teto).length-div;
+  $('tit').textContent=`Resultado pela regra de ${st.ano}, teto de R$ ${brl(teto)}`;
+  $('nums').innerHTML=`<p><b class="e">R$ ${brl(e)}</b>exclusivo para ME/EPP</p><p><b class="a">R$ ${brl(a)}</b>ampla concorrência</p><p><b>${dados.linhas.length} → ${saida.length}</b>itens na entrada e linhas na saída</p>`+(sem?`<p><b>${sem}</b>acima do teto sem cota, porque 25% ou o teto não alcançam uma unidade</p>`:'');
+  $('pct').style.width=e/(e+a)*100+'%';
+  $('tb').innerHTML=saida.map(l=>{const cota=String(l[D]).endsWith(TXT),d=cota?l[D].slice(0,-TXT.length):l[D];return`<tr><td>${esc(l[N])}</td><td>${esc(d)}${cota?`<small>${esc(TXT.trim())}</small>`:''}</td><td>${esc(l[U])}</td><td class="n">${l[Q].toLocaleString('pt-BR')}</td><td class="n">${brl(l[V])}</td><td class="${l[C]===EXCL?'E':'A'}">${l[C]}</td></tr>`}).join('');
+  $('res').hidden=false;
+}
+async function ler(f){
+  if(!f)return;
+  try{
+    const wb=XLSX.read(await f.arrayBuffer()),ws=wb.Sheets[wb.SheetNames[0]];
+    st.matriz=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null,blankrows:true});st.nome=f.name;render();
+  }catch(e){dados=st.matriz=null;st.nome='';render();erro('Não consegui ler esse arquivo. Envie uma planilha .xlsx.')}
+}
+document.querySelectorAll('.ano').forEach(b=>b.addEventListener('click',()=>{st.ano=+b.dataset.ano;render()}));
+$('teto').addEventListener('input',e=>{st.teto=numCampo(e.target.value);$('t27').textContent=st.teto>0?brl(st.teto):'…';render()});
+$('teto').addEventListener('change',()=>{if(st.teto>0)$('teto').value=brl(st.teto)});
+$('arq').addEventListener('change',e=>{ler(e.target.files[0]);e.target.value=''});
+$('ex').addEventListener('click',()=>{st.matriz=EXEMPLO;st.nome='Planilha de exemplo';render()});
+$('modelo').addEventListener('click',()=>salvar('Planilha_Modelo.xlsx',livro(COLS,EXEMPLO.slice(1),4)));
+$('baixar').addEventListener('click',()=>saida&&salvar(`planilha_classificada_${st.ano}.xlsx`,livro([...dados.cab,'CLASSIFICAÇÃO'],saida,dados.ix[4])));
+$('copiar').addEventListener('click',async()=>{
+  if(!saida)return;
+  const cel=c=>typeof c==='number'?String(c).replace('.',','):String(c).replace(/[\t\r\n]+/g,' ');
+  try{await navigator.clipboard.writeText([[...dados.cab,'CLASSIFICAÇÃO'],...saida].map(l=>l.map(cel).join('\t')).join('\n'));$('aviso').textContent='Tabela copiada. Cole no Excel.'}
+  catch(e){$('aviso').textContent='O navegador bloqueou a cópia.'}
+});
+const dz=$('drop');
+for(const t of['dragover','dragleave','drop'])dz.addEventListener(t,e=>{e.preventDefault();dz.classList.toggle('on',t==='dragover');if(t==='drop')ler(e.dataTransfer.files[0])});
+function iniciar(d){if(d?.s)st=d.s;st.teto??=REGRAS[2027];$('teto').value=$('t27').textContent=st.teto>0?brl(st.teto):'';render()}
+window.claude?.hot?.snapshot?.(()=>({s:st}));
+window.claude?.hot?.ready?window.claude.hot.ready(iniciar):iniciar(window.claude?.hot?.data);
+}
+</script></body></html>

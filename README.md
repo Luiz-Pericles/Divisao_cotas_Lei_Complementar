@@ -1,18 +1,23 @@
-# Ferramenta de Divisão de Itens de Licitação com Base na Lei Complementar nº 123/2006 # 
-Este script em Python foi desenvolvido para auxiliar na aplicação das regras do art. 48 da Lei Complementar nº 123, de 14 de dezembro de 2006, que estabelece critérios para a participação de Microempresas (ME) e Empresas de Pequeno Porte (EPP) em licitações públicas.
+# Divisão de itens de licitação em cotas ME/EPP
 
-## Funcionalidades ##
-A ferramenta processa uma planilha contendo uma tabela de itens de licitação e divide esses itens conforme as disposições da lei. O resultado é uma nova planilha onde os itens são classificados em duas categorias:
+Classifica os itens de uma licitação conforme o art. 48, I e III, da Lei Complementar nº 123/2006, com duas versões da regra:
 
-Exclusivo para empresas ME/EPP: Itens destinados exclusivamente para a participação de microempresas e empresas de pequeno porte.
-Participação aberta, ampla concorrência: Itens que podem ser disputados por empresas de qualquer porte.
-## Objetivo ##
-Automatizar a divisão dos itens de licitação, garantindo a correta aplicação das cotas de participação para ME/EPP, de acordo com a legislação vigente, facilitando o trabalho dos gestores e agentes de contratação.
+| Versão | Item exclusivo para ME/EPP | Fundamento |
+|---|---|---|
+| 2026 | até R$ 80.000,00 | LC 123/2006, art. 48, I (redação da LC 147/2014) |
+| 2027 | até o valor do art. 75, *caput*, I, da Lei 14.133/2021, atualizado | LC 123/2006, art. 48, I (redação da LC 238/2026, efeitos em 1º/01/2027) |
 
-## Requisitos ##
-- Python 3.x
-- Bibliotecas: pandas, streamlit, openpyxl, xlsxwriter
-## Como usar ##
-1. Insira a planilha com a tabela de itens no formato suportado (.xlsx).
-2. Execute o script para processar a divisão de acordo com as regras do art. 48 da Lei Complementar nº 123/2006.
-3. O script gerará uma nova planilha com a classificação dos itens.
+Acima do teto, o item é dividido: cota de até 25% para ME/EPP e o restante para ampla concorrência. A ferramenta também limita o valor da cota ao teto da versão escolhida.
+
+## Atualizar o teto de 2027
+
+O valor inicial da versão 2027 é R$ 130.984,20 (Decreto 12.807/2025, vigente em 2026). Quando sair a atualização, troque em dois lugares: `REGRAS`, em `classificar_itens.py`, e `REGRAS`, em `index.html`.
+
+## Versão web (GitHub Pages)
+
+`index.html` e `xlsx.full.min.js` rodam inteiros no navegador; a planilha não é enviada a nenhum servidor. Para publicar: Settings > Pages > Deploy from a branch > `main` / `(root)` > Save.
+
+## Versão Streamlit
+
+    pip install -r requirements.txt
+    streamlit run app.py

@@ -1,89 +1,112 @@
-import pandas as pd
 import math
+import unicodedata
+
+import pandas as pd
+
+COLUNAS = ['N', 'DESCRIÇÃO', 'UNIDADE FORNECIMENTO', 'QUANTIDADE', 'VALOR ESTIMADO']
+
+# ---------------------------------------------------------------------------
+# REGRAS POR ANO
+# 2026: LC 123/2006, art. 48, I, redação da LC 147/2014 -> R$ 80.000,00 (fixo).
+# 2027: LC 123/2006, art. 48, I, redação da LC 238/2026 (efeitos em 1º/01/2027)
+#       -> valor do art. 75, caput, I, da Lei 14.133/2021, atualizado todo ano
+#       (art. 182). R$ 130.984,20 é o valor do Decreto 12.807/2025, vigente em
+#       2026. Quando sair o ato com os valores de 2027, troque o 'teto' aqui.
+# ---------------------------------------------------------------------------
+REGRAS = {
+    2026: {'teto': 80000.00, 'editavel': False},
+    2027: {'teto': 130984.20, 'editavel': True},
+}
+
+PERCENTUAL_COTA = 0.25
+EXCLUSIVO = 'Exclusivo para ME/EPP'
+AMPLA = 'Ampla concorrência'
+TEXTO_COTA = (" - Respeitando o limite de até 25% em cumprimento à LEI COMPLEMENTAR "
+              "Nº 123, DE 14 DE DEZEMBRO DE 2006")
 
 
-# Função para classificar os itens conforme as regras
+def classificar_itens(df, teto=REGRAS[2026]['teto']):
+    """Classifica os itens conforme o art. 48, I e III, da LC 123/2006.
 
-def classificar_itens(df):
+    - valor do item <= teto: item inteiro exclusivo para ME/EPP;
+    - valor do item > teto: cota de até 25% para ME/EPP, também limitada ao teto,
+      e o restante para ampla concorrência.
+    """
     nova_tabela = []
 
-    for index, row in df.iterrows():
-        valor_estimado = row['VALOR ESTIMADO']
+    for _, row in df.iterrows():
+        valor = row['VALOR ESTIMADO']
         quantidade = row['QUANTIDADE']
 
-        # Para o caso que o item é menor que 80k, ele apenas vai criar a coluna classificação com a classificação de tudo exclusivo e copia o restante da linha 
-        if valor_estimado <= 80000:
-            row['CLASSIFICAÇÃO'] = 'Exclusivo para ME/EPP'
-            nova_tabela.append(row)
-        else:
-            # Para o caso que o item é maior que 80k e precisa fazer a divisão do item em cota e ampla concorrência. 
-            # Nesse primeiro caso, ele vai verificar se os 25% é maior que 80k
-            # Caso seja maior que 80k, ele vai limitar o valor da cota exclusiva até 80k, e consequetemente a '%' ficará menor que 25%
-            cota_exclusiva_valor = valor_estimado * 0.25
-            print(f"para o item {row['N']}, o cota_exclusiva_valor é: {cota_exclusiva_valor}")
-            if cota_exclusiva_valor > 80000:
-                cota_exclusiva_valor = 80000
-                # Calcular a quantidade proporcional para a cota exclusiva com base no valor ajustado
-                cota_exclusiva_quantidade = (quantidade * cota_exclusiva_valor) / valor_estimado
-                # Arrendodar a quantidade para o menor número inteiro
-                cota_exclusiva_quantidade = math.floor(cota_exclusiva_quantidade)
-                cota_exclusiva_valor = (valor_estimado / quantidade) * cota_exclusiva_quantidade
-            # Caso o valor dos 25% seja menor que 80k, então vai pegar a quantidade mais próxima dos 25%, dependendo do valor unitário do item 
-            else:
-                cota_exclusiva_quantidade = (quantidade * cota_exclusiva_valor) / valor_estimado
-                cota_exclusiva_quantidade = math.floor(cota_exclusiva_quantidade)
-                cota_exclusiva_valor = (valor_estimado / quantidade) * cota_exclusiva_quantidade
-                
+        if valor <= teto:
+            item = row.copy()
+            item['CLASSIFICAÇÃO'] = EXCLUSIVO
+            nova_tabela.append(item)
+            continue
 
-            if cota_exclusiva_valor != 0:
-                item_cota_exclusiva = row.copy()
-                item_cota_exclusiva['VALOR ESTIMADO'] = cota_exclusiva_valor
-                item_cota_exclusiva['QUANTIDADE'] = cota_exclusiva_quantidade
-                item_cota_exclusiva['CLASSIFICAÇÃO'] = 'Exclusivo para ME/EPP'
-                texto_adicional = " - Respeitando o limite de até 25% em cumprimento à LEI COMPLEMENTAR Nº 123, DE 14 DE DEZEMBRO DE 2006"
-                item_cota_exclusiva['DESCRIÇÃO'] = item_cota_exclusiva['DESCRIÇÃO'] + texto_adicional
-                
+        # Maior quantidade inteira que respeita os 25% e o teto. O 1e-9 evita que o
+        # arredondamento binário tire uma unidade da cota (ex.: 93,99999 -> 94).
+        limite = min(quantidade * PERCENTUAL_COTA, quantidade * teto / valor)
+        qtd_cota = math.floor(limite + 1e-9)
+        valor_cota = round(valor / quantidade * qtd_cota, 2)
 
-            # Criar item para ampla concorrência
-            cota_ampla_valor = valor_estimado - cota_exclusiva_valor
-            cota_ampla_quantidade = quantidade - cota_exclusiva_quantidade
-            item_cota_ampla = row.copy()
-            item_cota_ampla['VALOR ESTIMADO'] = cota_ampla_valor
-            item_cota_ampla['QUANTIDADE'] = cota_ampla_quantidade
-            item_cota_ampla['CLASSIFICAÇÃO'] = 'Ampla concorrência'
-            if 'item_cota_ampla' in locals():
-                # Para adicionar a linha do item de cota ampla:
-                nova_tabela.append(item_cota_ampla)
-            if 'item_cota_exclusiva' in locals() and cota_exclusiva_valor != 0:
-                # Para criar a linha do item exclusivo depois: 
-                nova_tabela.append(item_cota_exclusiva)
+        ampla = row.copy()
+        ampla['QUANTIDADE'] = quantidade - qtd_cota
+        ampla['VALOR ESTIMADO'] = round(valor - valor_cota, 2)
+        ampla['CLASSIFICAÇÃO'] = AMPLA
+        nova_tabela.append(ampla)
+
+        if qtd_cota > 0:
+            cota = row.copy()
+            cota['DESCRIÇÃO'] = str(cota['DESCRIÇÃO']) + TEXTO_COTA
+            cota['QUANTIDADE'] = qtd_cota
+            cota['VALOR ESTIMADO'] = valor_cota
+            cota['CLASSIFICAÇÃO'] = EXCLUSIVO
+            nova_tabela.append(cota)
 
     return pd.DataFrame(nova_tabela)
 
-def conferir_entrada_de_dados(planilha_excel):
-    titulo_das_colunas = planilha_excel.columns
-    verificacao_nome_das_colunas = [
-        'N', 'DESCRIÇÃO', 'UNIDADE FORNECIMENTO', 'QUANTIDADE', 'VALOR ESTIMADO']
-    numero_verificador = 0 
-    for i in range(0, 5):
-        if verificacao_nome_das_colunas[i] == titulo_das_colunas[i]:
-            numero_verificador += 1
-        else:                
-            print(f'Coluna {i+1}º está diferente')
-    if numero_verificador != 5:
-        raise ValueError("As colunas da planilha estão fora do padrão!")
-    else:
-        print("Nomes das colunas da planilha verificada!")
-        return True
+
+def _normalizar(texto):
+    texto = unicodedata.normalize('NFD', str(texto))
+    texto = ''.join(c for c in texto if unicodedata.category(c) != 'Mn')
+    return ' '.join(texto.upper().split())
+
+
+def _numero(valor):
+    """Aceita número do Excel ou texto no formato brasileiro (R$ 1.234,56)."""
+    if isinstance(valor, str):
+        texto = valor.replace('R$', '').replace('\xa0', '').replace(' ', '')
+        if ',' in texto:
+            texto = texto.replace('.', '').replace(',', '.')
+        try:
+            return float(texto)
+        except ValueError:
+            return float('nan')
+    return valor
+
+
+def preparar_dados(df):
+    """Confere colunas e valores. Levanta ValueError com mensagem para o usuário."""
+    padrao = {_normalizar(c): c for c in COLUNAS}
+    df = df.rename(columns={c: padrao.get(_normalizar(c), c) for c in df.columns})
+    faltando = [c for c in COLUNAS if c not in df.columns]
+    if faltando:
+        raise ValueError('Faltam colunas na planilha: ' + ', '.join(faltando))
+
+    df = df.dropna(how='all').copy()
+    if df.empty:
+        raise ValueError('A planilha não tem itens.')
+    for coluna in ('QUANTIDADE', 'VALOR ESTIMADO'):
+        df[coluna] = pd.to_numeric(df[coluna].map(_numero), errors='coerce')
+        ruins = df.index[~(df[coluna] > 0)]
+        if len(ruins):
+            linhas = ', '.join(str(i + 2) for i in ruins[:10])
+            raise ValueError(f'{coluna} vazia ou inválida na(s) linha(s) {linhas} da planilha.')
+    # object: permite gravar inteiro na cota sem aviso de tipo
+    return df.astype(object)
 
 
 def carregar_instrucoes(arquivo_txt):
     with open(arquivo_txt, 'r', encoding='utf-8') as arquivo:
-        instrucoes = arquivo.read()
-    return instrucoes 
-
-
-
-
-
-
+        return arquivo.read()
